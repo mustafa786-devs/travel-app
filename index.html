@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<title>Safar - Karza & Bus Tracker</title>
+<meta name="theme-color" content="#1F4B43" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16211D;
+    --paper:#F3F6F4;
+    --surface:#FFFFFF;
+    --primary:#1F4B43;
+    --primary-light:#2E6659;
+    --accent:#E8A33D;
+    --debt:#C1443B;
+    --paid:#2F8F5B;
+    --muted:#6B7A76;
+    --line:#E1E7E4;
+    --radius:18px;
+    --shadow: 0 8px 24px rgba(22,33,29,0.08);
+    font-size:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overscroll-behavior-y:none;
+  }
+  .num{font-family:'IBM Plex Mono',monospace; font-variant-numeric:tabular-nums;}
+  .display{font-family:'Space Grotesk',sans-serif;}
+  #app{max-width:480px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; position:relative; background:var(--paper);}
+
+  /* ---------- Header ---------- */
+  header.top{
+    padding:calc(env(safe-area-inset-top,0px) + 18px) 20px 14px;
+    background:var(--primary); color:#fff;
+    display:flex; align-items:center; justify-content:space-between;
+    border-radius:0 0 24px 24px;
+  }
+  header.top .brand{display:flex; align-items:center; gap:10px;}
+  header.top .brand-mark{width:34px; height:34px; border-radius:9px; background:var(--accent); display:flex; align-items:center; justify-content:center; font-size:18px;}
+  header.top h1{font-size:1.15rem; margin:0; font-weight:700; letter-spacing:0.2px;}
+  header.top p{margin:0; font-size:0.72rem; opacity:0.75; font-weight:500;}
+  .icon-btn{
+    width:38px; height:38px; border-radius:12px; background:rgba(255,255,255,0.12);
+    border:none; color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.1rem; cursor:pointer;
+  }
+
+  /* ---------- Balance card ---------- */
+  .balance-card{
+    margin:-28px 16px 0; background:var(--surface); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:18px 18px 16px; position:relative; z-index:2;
+  }
+  .balance-row{display:flex; justify-content:space-between; gap:10px;}
+  .balance-item .label{font-size:0.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px; font-weight:600;}
+  .balance-item .value{font-size:1.05rem; font-weight:600;}
+  .balance-item.remaining .value{font-size:1.5rem; color:var(--debt);}
+  .balance-item.remaining .value.cleared{color:var(--paid);}
+
+  .route-track{position:relative; height:34px; margin-top:16px;}
+  .route-line{position:absolute; top:16px; left:6px; right:6px; height:2px; border-top:2px dashed var(--line);}
+  .route-fill{position:absolute; top:16px; left:6px; height:2px; background:var(--accent); transition:width .4s ease;}
+  .route-dot{position:absolute; top:9px; width:16px; height:16px; border-radius:50%; border:3px solid var(--surface); box-shadow:0 0 0 1px var(--line);}
+  .route-dot.start{left:0; background:var(--primary);}
+  .route-dot.end{right:0; background:var(--line);}
+  .route-dot.end.cleared{background:var(--paid);}
+  .route-bus{position:absolute; top:2px; transform:translateX(-50%); font-size:1.15rem; transition:left .4s ease;}
+
+  /* ---------- Tabs ---------- */
+  .tabs{display:flex; margin:18px 16px 6px; background:var(--surface); border-radius:14px; padding:4px; box-shadow:var(--shadow);}
+  .tab-btn{flex:1; border:none; background:none; padding:10px 8px; border-radius:10px; font-weight:600; font-size:0.85rem; color:var(--muted); cursor:pointer; font-family:'Inter',sans-serif;}
+  .tab-btn.active{background:var(--primary); color:#fff;}
+
+  /* ---------- List ---------- */
+  .list{flex:1; padding:10px 16px 110px; display:flex; flex-direction:column; gap:10px;}
+  .entry-card{background:var(--surface); border-radius:14px; padding:14px 14px; box-shadow:var(--shadow); display:flex; align-items:flex-start; gap:12px;}
+  .entry-icon{width:38px; height:38px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:1.05rem; flex-shrink:0;}
+  .entry-icon.loan{background:#FBEAE7; color:var(--debt);}
+  .entry-icon.payment{background:#E7F3EC; color:var(--paid);}
+  .entry-icon.trip{background:#EAF1EF; color:var(--primary);}
+  .entry-main{flex:1; min-width:0;}
+  .entry-top{display:flex; justify-content:space-between; align-items:baseline; gap:8px;}
+  .entry-title{font-weight:600; font-size:0.92rem;}
+  .entry-amount{font-weight:600; font-size:0.98rem;}
+  .entry-amount.loan{color:var(--debt);}
+  .entry-amount.payment{color:var(--paid);}
+  .entry-meta{font-size:0.74rem; color:var(--muted); margin-top:3px;}
+  .entry-note{font-size:0.78rem; color:var(--ink); margin-top:5px; opacity:0.75;}
+  .entry-actions{display:flex; gap:6px; margin-top:8px;}
+  .mini-btn{border:none; background:var(--paper); color:var(--muted); font-size:0.7rem; padding:5px 9px; border-radius:8px; font-weight:600; cursor:pointer;}
+
+  .empty-state{text-align:center; padding:50px 20px; color:var(--muted);}
+  .empty-state .glyph{font-size:2rem; margin-bottom:10px;}
+  .empty-state p{font-size:0.85rem; line-height:1.5; margin:0;}
+
+  /* ---------- FAB ---------- */
+  .fab{
+    position:fixed; left:50%; transform:translateX(calc(-50% + 152px)); bottom:calc(env(safe-area-inset-bottom,0px) + 22px);
+    width:58px; height:58px; border-radius:50%; background:var(--accent); color:var(--ink);
+    border:none; font-size:1.6rem; box-shadow:0 10px 22px rgba(232,163,61,0.45); cursor:pointer; z-index:20;
+    display:flex; align-items:center; justify-content:center;
+  }
+  @media (min-width:480px){ .fab{ transform:translateX(190px);} }
+
+  /* ---------- Sheets / Modals ---------- */
+  .scrim{position:fixed; inset:0; background:rgba(15,20,18,0.45); z-index:40; display:none;}
+  .scrim.show{display:block;}
+  .sheet{
+    position:fixed; left:0; right:0; bottom:0; max-width:480px; margin:0 auto; background:var(--surface);
+    border-radius:22px 22px 0 0; z-index:41; padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 22px);
+    transform:translateY(100%); transition:transform .28s ease; max-height:88vh; overflow-y:auto;
+  }
+  .sheet.show{transform:translateY(0);}
+  .sheet-handle{width:40px; height:4px; background:var(--line); border-radius:2px; margin:8px auto 14px;}
+  .sheet h2{font-size:1.05rem; margin:0 0 16px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block; font-size:0.75rem; font-weight:600; color:var(--muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.04em;}
+  .field input, .field select, .field textarea{
+    width:100%; padding:12px 13px; border-radius:12px; border:1.5px solid var(--line); font-size:0.95rem;
+    background:var(--paper); font-family:'Inter',sans-serif; color:var(--ink);
+  }
+  .field textarea{resize:vertical; min-height:56px;}
+  .row-2{display:flex; gap:10px;}
+  .row-2 .field{flex:1;}
+  .swap-row{display:flex; align-items:flex-end; gap:8px;}
+  .swap-btn{border:none; background:var(--paper); border:1.5px solid var(--line); border-radius:12px; width:44px; height:44px; font-size:1rem; cursor:pointer; margin-bottom:14px;}
+  .action-row{display:flex; gap:10px; margin-top:6px;}
+  .btn{flex:1; border:none; padding:13px; border-radius:13px; font-weight:700; font-size:0.9rem; cursor:pointer; font-family:'Inter',sans-serif;}
+  .btn-primary{background:var(--primary); color:#fff;}
+  .btn-ghost{background:var(--paper); color:var(--ink);}
+  .btn-danger{background:#FBEAE7; color:var(--debt);}
+
+  .choice-row{display:flex; gap:10px; margin-bottom:6px;}
+  .choice-btn{flex:1; padding:16px 10px; border-radius:14px; border:1.5px solid var(--line); background:var(--paper); font-weight:700; font-size:0.85rem; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px;}
+  .choice-btn .glyph{font-size:1.4rem;}
+  .choice-btn.loan{color:var(--debt);}
+  .choice-btn.payment{color:var(--paid);}
+
+  /* ---------- Setup screen ---------- */
+  .setup-screen{padding:calc(env(safe-area-inset-top,0px) + 30px) 22px 40px; max-width:480px; margin:0 auto;}
+  .setup-screen h1{font-size:1.3rem; margin-bottom:4px;}
+  .setup-screen p{color:var(--muted); font-size:0.88rem; line-height:1.55;}
+  .setup-steps{background:var(--surface); border-radius:16px; padding:16px 18px; box-shadow:var(--shadow); margin:16px 0;}
+  .setup-steps ol{margin:0; padding-left:20px; font-size:0.85rem; line-height:1.9;}
+  .setup-steps code{background:var(--paper); padding:1px 5px; border-radius:5px; font-size:0.78rem;}
+  textarea#configInput{width:100%; min-height:130px; border-radius:12px; border:1.5px solid var(--line); padding:12px; font-family:'IBM Plex Mono',monospace; font-size:0.78rem; background:var(--paper);}
+  .rules-box{background:var(--ink); color:#d7e5df; border-radius:12px; padding:12px 14px; font-family:'IBM Plex Mono',monospace; font-size:0.72rem; line-height:1.6; overflow-x:auto; white-space:pre;}
+  .setup-error{color:var(--debt); font-size:0.8rem; margin-top:8px; min-height:18px;}
+
+  .toast{position:fixed; left:50%; bottom:30px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:11px 18px; border-radius:12px; font-size:0.85rem; z-index:60; opacity:0; pointer-events:none; transition:opacity .25s ease;}
+  .toast.show{opacity:1;}
+
+  .loading-screen{display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; gap:14px; color:var(--muted);}
+  .spinner{width:30px; height:30px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--primary); animation:spin 0.8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .hidden{display:none !important;}
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- LOADING -->
+  <div id="loadingScreen" class="loading-screen">
+    <div class="spinner"></div>
+    <p>Load ho raha hai...</p>
+  </div>
+
+  <!-- SETUP SCREEN (shown only if Firebase config missing) -->
+  <div id="setupScreen" class="setup-screen hidden">
+    <h1>🚌 Safar - Setup</h1>
+    <p>Ye app Firebase par data save karti hai. Ek dafa neeche diye steps follow karein, phir dobara zaroorat nahi.</p>
+    <div class="setup-steps">
+      <ol>
+        <li><b>console.firebase.google.com</b> par jaake naya project banayein.</li>
+        <li>Left menu se <b>Build → Firestore Database</b> → Create database (koi bhi location, production mode).</li>
+        <li><b>Build → Authentication → Sign-in method</b> → <b>Anonymous</b> ko Enable karein.</li>
+        <li>⚙️ Project settings → neeche "Your apps" → <b>&lt;/&gt; Web app</b> add karein → naam kuch bhi den → sirf config milega, hosting setup zaroori nahi.</li>
+        <li>Wahan se <code>firebaseConfig</code> object copy karke neeche paste karein.</li>
+      </ol>
+    </div>
+    <div class="field">
+      <label>Firebase config paste karein</label>
+      <textarea id="configInput" placeholder='{ "apiKey": "...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..." }'></textarea>
+    </div>
+    <div class="setup-error" id="setupError"></div>
+    <button class="btn btn-primary" style="width:100%; padding:14px;" onclick="saveFirebaseConfig()">Save aur Shuru Karein</button>
+
+    <p style="margin-top:22px; font-weight:600; color:var(--ink);">Firestore security rules (Firestore → Rules mein paste karein):</p>
+    <div class="rules-box">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}</div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="mainScreen" class="hidden">
+    <header class="top">
+      <div class="brand">
+        <div class="brand-mark">🚌</div>
+        <div>
+          <h1>Safar</h1>
+          <p>Karza aur Bus Trips</p>
+        </div>
+      </div>
+      <button class="icon-btn" onclick="openSettings()">⚙️</button>
+    </header>
+
+    <div class="balance-card">
+      <div class="balance-row">
+        <div class="balance-item"><div class="label">Kul Liya</div><div class="value num" id="totalTaken">0</div></div>
+        <div class="balance-item"><div class="label">Kul Ada Kiya</div><div class="value num" id="totalPaid">0</div></div>
+        <div class="balance-item remaining"><div class="label">Baqaya</div><div class="value num" id="remaining">0</div></div>
+      </div>
+      <div class="route-track">
+        <div class="route-line"></div>
+        <div class="route-fill" id="routeFill"></div>
+        <div class="route-dot start"></div>
+        <div class="route-dot end" id="routeEndDot"></div>
+        <div class="route-bus" id="routeBus">🚌</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabKarzaBtn" onclick="switchTab('karza')">Karza</button>
+      <button class="tab-btn" id="tabTripBtn" onclick="switchTab('trip')">Bus Trips</button>
+    </div>
+
+    <div class="list" id="listKarza"></div>
+    <div class="list hidden" id="listTrip"></div>
+
+    <button class="fab" onclick="onFabTap()">+</button>
+  </div>
+
+</div>
+
+<div class="scrim" id="scrim" onclick="closeAllSheets()"></div>
+
+<!-- Choice sheet: Karza Liya / Payment -->
+<div class="sheet" id="choiceSheet">
+  <div class="sheet-handle"></div>
+  <h2>Kya add karna hai?</h2>
+  <div class="choice-row">
+    <button class="choice-btn loan" onclick="openEntryForm('loan')"><span class="glyph">➕</span>Karza Liya</button>
+    <button class="choice-btn payment" onclick="openEntryForm('payment')"><span class="glyph">✅</span>Payment Kiya</button>
+  </div>
+  <button class="btn btn-ghost" style="width:100%; margin-top:6px;" onclick="closeAllSheets()">Cancel</button>
+</div>
+
+<!-- Entry form sheet (loan / payment) -->
+<div class="sheet" id="entrySheet">
+  <div class="sheet-handle"></div>
+  <h2 id="entrySheetTitle">Karza Liya</h2>
+  <input type="hidden" id="entryId" />
+  <input type="hidden" id="entryType" />
+  <div class="row-2">
+    <div class="field">
+      <label>Amount</label>
+      <input type="number" inputmode="decimal" id="entryAmount" placeholder="0" />
+    </div>
+    <div class="field">
+      <label>Currency</label>
+      <select id="entryCurrency"></select>
+    </div>
+  </div>
+  <div class="field">
+    <label>Date &amp; Time</label>
+    <input type="datetime-local" id="entryDateTime" />
+  </div>
+  <div class="field">
+    <label>Note (optional)</label>
+    <textarea id="entryNote" placeholder="e.g. Ahmed bhai se liya"></textarea>
+  </div>
+  <div class="action-row">
+    <button class="btn btn-ghost" onclick="closeAllSheets()">Cancel</button>
+    <button class="btn btn-primary" onclick="saveEntry()">Save</button>
+  </div>
+  <button class="btn btn-danger hidden" id="entryDeleteBtn" style="width:100%; margin-top:10px;" onclick="deleteCurrentEntry()">Delete Entry</button>
+</div>
+
+<!-- Trip form sheet -->
+<div class="sheet" id="tripSheet">
+  <div class="sheet-handle"></div>
+  <h2 id="tripSheetTitle">Naya Bus Trip</h2>
+  <input type="hidden" id="tripId" />
+  <div class="swap-row">
+    <div class="field" style="margin-bottom:0;">
+      <label>From</label>
+      <input type="text" id="tripFrom" placeholder="Dubai" />
+    </div>
+    <button class="swap-btn" onclick="swapTripRoute()">⇄</button>
+    <div class="field" style="margin-bottom:0;">
+      <label>To</label>
+      <input type="text" id="tripTo" placeholder="Sharjah" />
+    </div>
+  </div>
+  <div class="field" style="margin-top:14px;">
+    <label>Date &amp; Time</label>
+    <input type="datetime-local" id="tripDateTime" />
+  </div>
+  <div class="row-2">
+    <div class="field">
+      <label>Fare (optional)</label>
+      <input type="number" inputmode="decimal" id="tripFare" placeholder="0" />
+    </div>
+    <div class="field">
+      <label>Currency</label>
+      <select id="tripCurrency"></select>
+    </div>
+  </div>
+  <div class="field">
+    <label>Note (optional)</label>
+    <textarea id="tripNote" placeholder="Koi note..."></textarea>
+  </div>
+  <div class="action-row">
+    <button class="btn btn-ghost" onclick="closeAllSheets()">Cancel</button>
+    <button class="btn btn-primary" onclick="saveTrip()">Save</button>
+  </div>
+  <button class="btn btn-danger hidden" id="tripDeleteBtn" style="width:100%; margin-top:10px;" onclick="deleteCurrentTrip()">Delete Trip</button>
+</div>
+
+<!-- Settings sheet -->
+<div class="sheet" id="settingsSheet">
+  <div class="sheet-handle"></div>
+  <h2>Settings</h2>
+  <div class="field">
+    <label>Default Currency</label>
+    <select id="defaultCurrencySelect"></select>
+  </div>
+  <button class="btn btn-primary" style="width:100%;" onclick="saveDefaultCurrency()">Save</button>
+  <button class="btn btn-ghost" style="width:100%; margin-top:10px;" onclick="closeAllSheets()">Band Karein</button>
+  <hr style="margin:18px 0; border:none; border-top:1px solid var(--line);" />
+  <p style="font-size:0.75rem; color:var(--muted); line-height:1.6;">Data is device/account specific aur Firebase par save hota hai. Firebase project reset karne ke liye neeche button dabayein (app dobara setup mangegi).</p>
+  <button class="btn btn-danger" style="width:100%;" onclick="resetFirebaseConfig()">Firebase Reset Karein</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, signInAnonymously, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, collection, addDoc, doc, setDoc, getDoc, updateDoc, deleteDoc,
+  onSnapshot, query, orderBy, Timestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const CURRENCIES = ["AED","PKR","INR","USD","SAR","EUR","GBP","OMR"];
+
+let db, auth, uid;
+let currentTab = "karza";
+let entries = [];   // loan + payment
+let trips = [];
+let defaultCurrency = "AED";
+let editingEntryId = null;
+let editingTripId = null;
+
+/* ---------------- Helpers ---------------- */
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 2200);
+}
+function nowLocalInputValue(){
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0,16);
+}
+function tsToLocalInputValue(ts){
+  const d = ts instanceof Date ? ts : ts.toDate();
+  const local = new Date(d.getTime() - d.getTimezoneOffset()*60000);
+  return local.toISOString().slice(0,16);
+}
+function fmtDateTime(ts){
+  const d = ts instanceof Date ? ts : ts.toDate();
+  return d.toLocaleString("en-GB", { day:"2-digit", month:"short", year:"numeric", hour:"numeric", minute:"2-digit", hour12:true });
+}
+function fillCurrencySelect(sel, value){
+  sel.innerHTML = "";
+  CURRENCIES.forEach(c=>{
+    const o = document.createElement("option");
+    o.value = c; o.textContent = c;
+    if(c === value) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+function money(amount, currency){
+  return `${currency} ${Number(amount).toLocaleString("en-US", {minimumFractionDigits:0, maximumFractionDigits:2})}`;
+}
+
+/* ---------------- Firebase config bootstrap ---------------- */
+function getSavedConfig(){
+  try{
+    const raw = localStorage.getItem("safar_firebase_config");
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ return null; }
+}
+
+window.saveFirebaseConfig = function(){
+  const raw = document.getElementById("configInput").value.trim();
+  const errEl = document.getElementById("setupError");
+  errEl.textContent = "";
+  if(!raw){ errEl.textContent = "Config paste karein pehle."; return; }
+  let parsed;
+  try{
+    parsed = JSON.parse(raw);
+  }catch(e){
+    try{
+      parsed = new Function("return (" + raw + ")")();
+    }catch(e2){
+      errEl.textContent = "Config parse nahi ho saka. Poora object paste karein jaisa Firebase console mein dikhaya gaya hai.";
+      return;
+    }
+  }
+  if(!parsed.apiKey || !parsed.projectId){
+    errEl.textContent = "Ye config sahi nahi lagta. apiKey aur projectId zaroor hone chahiye.";
+    return;
+  }
+  localStorage.setItem("safar_firebase_config", JSON.stringify(parsed));
+  location.reload();
+};
+
+window.resetFirebaseConfig = function(){
+  if(confirm("Firebase config reset karein? App dobara setup mangegi.")){
+    localStorage.removeItem("safar_firebase_config");
+    location.reload();
+  }
+};
+
+/* ---------------- Boot ---------------- */
+async function boot(){
+  const cfg = getSavedConfig();
+  if(!cfg){
+    document.getElementById("loadingScreen").classList.add("hidden");
+    document.getElementById("setupScreen").classList.remove("hidden");
+    return;
+  }
+  try{
+    const app = initializeApp(cfg);
+    auth = getAuth(app);
+    db = getFirestore(app);
+    onAuthStateChanged(auth, (user)=>{
+      if(user){
+        uid = user.uid;
+        startApp();
+      }
+    });
+    await signInAnonymously(auth);
+  }catch(e){
+    console.error(e);
+    document.getElementById("loadingScreen").classList.add("hidden");
+    document.getElementById("setupScreen").classList.remove("hidden");
+    document.getElementById("setupError").textContent = "Firebase se connect nahi ho saka: " + e.message;
+  }
+}
+
+async function startApp(){
+  document.getElementById("loadingScreen").classList.add("hidden");
+  document.getElementById("mainScreen").classList.remove("hidden");
+
+  // settings doc
+  const settingsRef = doc(db, "users", uid, "settings", "main");
+  const snap = await getDoc(settingsRef).catch(()=>null);
+  if(snap && snap.exists() && snap.data().defaultCurrency){
+    defaultCurrency = snap.data().defaultCurrency;
+  } else {
+    await setDoc(settingsRef, { defaultCurrency: "AED" }, { merge:true }).catch(()=>{});
+  }
+  fillCurrencySelect(document.getElementById("defaultCurrencySelect"), defaultCurrency);
+
+  // live listeners
+  const entriesQ = query(collection(db, "users", uid, "entries"), orderBy("dateTime","desc"));
+  onSnapshot(entriesQ, (qs)=>{
+    entries = qs.docs.map(d=>({ id:d.id, ...d.data() }));
+    renderKarza();
+    renderBalance();
+  }, (err)=> toast("Data load error: " + err.message));
+
+  const tripsQ = query(collection(db, "users", uid, "trips"), orderBy("dateTime","desc"));
+  onSnapshot(tripsQ, (qs)=>{
+    trips = qs.docs.map(d=>({ id:d.id, ...d.data() }));
+    renderTrips();
+  }, (err)=> toast("Data load error: " + err.message));
+}
+
+/* ---------------- Rendering ---------------- */
+function renderBalance(){
+  const taken = entries.filter(e=>e.type==="loan").reduce((s,e)=>s+Number(e.amount),0);
+  const paid = entries.filter(e=>e.type==="payment").reduce((s,e)=>s+Number(e.amount),0);
+  const remaining = Math.max(taken - paid, 0);
+  const primaryCurrency = entries[0]?.currency || defaultCurrency;
+
+  document.getElementById("totalTaken").textContent = money(taken, primaryCurrency);
+  document.getElementById("totalPaid").textContent = money(paid, primaryCurrency);
+  const remEl = document.getElementById("remaining");
+  remEl.textContent = money(remaining, primaryCurrency);
+  remEl.classList.toggle("cleared", remaining <= 0 && taken > 0);
+
+  const ratio = taken > 0 ? Math.min(paid/taken, 1) : 0;
+  document.getElementById("routeFill").style.width = `calc(${(ratio*100).toFixed(1)}% - ${ratio>0?12:0}px)`;
+  document.getElementById("routeBus").style.left = `calc(${(ratio*100).toFixed(1)}% )`;
+  document.getElementById("routeEndDot").classList.toggle("cleared", ratio>=1 && taken>0);
+}
+
+function renderKarza(){
+  const list = document.getElementById("listKarza");
+  if(entries.length === 0){
+    list.innerHTML = `<div class="empty-state"><div class="glyph">🧾</div><p>Abhi tak koi karza record nahi.<br/>Neeche + dabakar shuru karein.</p></div>`;
+    return;
+  }
+  list.innerHTML = entries.map(e=>{
+    const isLoan = e.type === "loan";
+    return `
+    <div class="entry-card" onclick="editEntry('${e.id}')">
+      <div class="entry-icon ${isLoan?'loan':'payment'}">${isLoan? '➕':'✅'}</div>
+      <div class="entry-main">
+        <div class="entry-top">
+          <div class="entry-title">${isLoan? 'Karza Liya':'Payment Kiya'}</div>
+          <div class="entry-amount ${isLoan?'loan':'payment'} num">${isLoan?'+':'-'}${money(e.amount, e.currency)}</div>
+        </div>
+        <div class="entry-meta">${fmtDateTime(e.dateTime)}</div>
+        ${e.note ? `<div class="entry-note">${escapeHtml(e.note)}</div>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderTrips(){
+  const list = document.getElementById("listTrip");
+  if(trips.length === 0){
+    list.innerHTML = `<div class="empty-state"><div class="glyph">🚌</div><p>Abhi tak koi trip record nahi.<br/>Neeche + dabakar pehla trip add karein.</p></div>`;
+    return;
+  }
+  list.innerHTML = trips.map(t=>`
+    <div class="entry-card" onclick="editTrip('${t.id}')">
+      <div class="entry-icon trip">🚌</div>
+      <div class="entry-main">
+        <div class="entry-top">
+          <div class="entry-title">${escapeHtml(t.from||"?")} → ${escapeHtml(t.to||"?")}</div>
+          ${t.fare ? `<div class="entry-amount num">${money(t.fare, t.currency||defaultCurrency)}</div>` : ""}
+        </div>
+        <div class="entry-meta">${fmtDateTime(t.dateTime)}</div>
+        ${t.note ? `<div class="entry-note">${escapeHtml(t.note)}</div>` : ""}
+      </div>
+    </div>`).join("");
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+/* ---------------- Tabs ---------------- */
+window.switchTab = function(tab){
+  currentTab = tab;
+  document.getElementById("tabKarzaBtn").classList.toggle("active", tab==="karza");
+  document.getElementById("tabTripBtn").classList.toggle("active", tab==="trip");
+  document.getElementById("listKarza").classList.toggle("hidden", tab!=="karza");
+  document.getElementById("listTrip").classList.toggle("hidden", tab!=="trip");
+};
+
+/* ---------------- Sheets ---------------- */
+function openSheet(id){
+  document.getElementById("scrim").classList.add("show");
+  document.getElementById(id).classList.add("show");
+}
+window.closeAllSheets = function(){
+  document.getElementById("scrim").classList.remove("show");
+  document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("show"));
+  editingEntryId = null;
+  editingTripId = null;
+};
+
+window.onFabTap = function(){
+  if(currentTab === "karza"){
+    openSheet("choiceSheet");
+  } else {
+    openTripForm();
+  }
+};
+
+/* ---------------- Entry (loan/payment) form ---------------- */
+window.openEntryForm = function(type, existing){
+  document.getElementById("choiceSheet").classList.remove("show");
+  document.getElementById("entryType").value = type;
+  document.getElementById("entrySheetTitle").textContent = type==="loan" ? "Karza Liya" : "Payment Kiya";
+  fillCurrencySelect(document.getElementById("entryCurrency"), existing?.currency || defaultCurrency);
+  document.getElementById("entryAmount").value = existing?.amount || "";
+  document.getElementById("entryDateTime").value = existing ? tsToLocalInputValue(existing.dateTime) : nowLocalInputValue();
+  document.getElementById("entryNote").value = existing?.note || "";
+  document.getElementById("entryId").value = existing?.id || "";
+  document.getElementById("entryDeleteBtn").classList.toggle("hidden", !existing);
+  editingEntryId = existing?.id || null;
+  openSheet("entrySheet");
+};
+
+window.editEntry = function(id){
+  const e = entries.find(x=>x.id===id);
+  if(e) window.openEntryForm(e.type, e);
+};
+
+window.saveEntry = async function(){
+  const amount = parseFloat(document.getElementById("entryAmount").value);
+  if(!amount || amount<=0){ toast("Sahi amount likhein"); return; }
+  const currency = document.getElementById("entryCurrency").value;
+  const dtVal = document.getElementById("entryDateTime").value;
+  const dateTime = Timestamp.fromDate(new Date(dtVal));
+  const note = document.getElementById("entryNote").value.trim();
+  const type = document.getElementById("entryType").value;
+
+  try{
+    if(editingEntryId){
+      await updateDoc(doc(db,"users",uid,"entries",editingEntryId), { amount, currency, dateTime, note });
+      toast("Update ho gaya");
+    } else {
+      await addDoc(collection(db,"users",uid,"entries"), { type, amount, currency, dateTime, note, createdAt: Timestamp.now() });
+      toast("Save ho gaya");
+    }
+    closeAllSheets();
+  }catch(e){
+    toast("Error: " + e.message);
+  }
+};
+
+window.deleteCurrentEntry = async function(){
+  if(!editingEntryId) return;
+  if(!confirm("Ye entry delete karein?")) return;
+  try{
+    await deleteDoc(doc(db,"users",uid,"entries",editingEntryId));
+    toast("Delete ho gaya");
+    closeAllSheets();
+  }catch(e){ toast("Error: " + e.message); }
+};
+
+/* ---------------- Trip form ---------------- */
+window.openTripForm = function(existing){
+  document.getElementById("tripSheetTitle").textContent = existing ? "Trip Edit Karein" : "Naya Bus Trip";
+  document.getElementById("tripFrom").value = existing?.from || "Dubai";
+  document.getElementById("tripTo").value = existing?.to || "Sharjah";
+  document.getElementById("tripDateTime").value = existing ? tsToLocalInputValue(existing.dateTime) : nowLocalInputValue();
+  document.getElementById("tripFare").value = existing?.fare || "";
+  fillCurrencySelect(document.getElementById("tripCurrency"), existing?.currency || defaultCurrency);
+  document.getElementById("tripNote").value = existing?.note || "";
+  document.getElementById("tripId").value = existing?.id || "";
+  document.getElementById("tripDeleteBtn").classList.toggle("hidden", !existing);
+  editingTripId = existing?.id || null;
+  openSheet("tripSheet");
+};
+
+window.editTrip = function(id){
+  const t = trips.find(x=>x.id===id);
+  if(t) window.openTripForm(t);
+};
+
+window.swapTripRoute = function(){
+  const f = document.getElementById("tripFrom");
+  const t = document.getElementById("tripTo");
+  const tmp = f.value; f.value = t.value; t.value = tmp;
+};
+
+window.saveTrip = async function(){
+  const from = document.getElementById("tripFrom").value.trim() || "Dubai";
+  const to = document.getElementById("tripTo").value.trim() || "Sharjah";
+  const dtVal = document.getElementById("tripDateTime").value;
+  const dateTime = Timestamp.fromDate(new Date(dtVal));
+  const fareRaw = document.getElementById("tripFare").value;
+  const fare = fareRaw ? parseFloat(fareRaw) : null;
+  const currency = document.getElementById("tripCurrency").value;
+  const note = document.getElementById("tripNote").value.trim();
+
+  try{
+    if(editingTripId){
+      await updateDoc(doc(db,"users",uid,"trips",editingTripId), { from, to, dateTime, fare, currency, note });
+      toast("Update ho gaya");
+    } else {
+      await addDoc(collection(db,"users",uid,"trips"), { from, to, dateTime, fare, currency, note, createdAt: Timestamp.now() });
+      toast("Trip save ho gaya");
+    }
+    closeAllSheets();
+  }catch(e){
+    toast("Error: " + e.message);
+  }
+};
+
+window.deleteCurrentTrip = async function(){
+  if(!editingTripId) return;
+  if(!confirm("Ye trip delete karein?")) return;
+  try{
+    await deleteDoc(doc(db,"users",uid,"trips",editingTripId));
+    toast("Delete ho gaya");
+    closeAllSheets();
+  }catch(e){ toast("Error: " + e.message); }
+};
+
+/* ---------------- Settings ---------------- */
+window.openSettings = function(){
+  fillCurrencySelect(document.getElementById("defaultCurrencySelect"), defaultCurrency);
+  openSheet("settingsSheet");
+};
+
+window.saveDefaultCurrency = async function(){
+  const val = document.getElementById("defaultCurrencySelect").value;
+  try{
+    await setDoc(doc(db,"users",uid,"settings","main"), { defaultCurrency: val }, { merge:true });
+    defaultCurrency = val;
+    toast("Default currency set: " + val);
+    closeAllSheets();
+  }catch(e){ toast("Error: " + e.message); }
+};
+
+/* ---------------- Service worker ---------------- */
+if("serviceWorker" in navigator){
+  window.addEventListener("load", ()=>{
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  });
+}
+
+boot();
+</script>
+</body>
+</html>
